@@ -1,151 +1,117 @@
-# SPDX-FileCopyrightText: © 2024 Foundation Devices, Inc. <hello@foundationdevices.com>
-# SPDX-License-Identifier: GPL-3.0-or-later
-
 name: Lint
-on: [push, pull_request]
+on:
+  push: null
 jobs:
   is-reuse-compliant:
     name: Is REUSE compliant?
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: fsfe/reuse-action@v6
-
+    - uses: actions/checkout@v6
+    - uses: fsfe/reuse-action@v6
   quirc-tests-pass:
     name: quirc tests pass?
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - run: make -C extmod/quirc/tests test
-
-  # The foundation bindings validate their arguments with explicit raises.
-  # mp_check_self is not the mechanism for that here: it addresses a different
-  # case, which the interpreter already covers for us. Keep it out of this tree.
-  #
-  # Scoped to our own bindings on purpose. Uses under extmod/trezor-firmware/
-  # are upstream's and are correct for what they do.
+    - uses: actions/checkout@v6
+    - run: make -C extmod/quirc/tests test
   bindings-validate-explicitly:
     name: Do the foundation bindings validate explicitly?
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - run: |
-          if grep -rn 'mp_check_self' extmod/foundation/; then
-            echo "::error::Validate explicitly in extmod/foundation/:"\
-                 "mp_raise_TypeError() for a wrong argument type,"\
-                 "mp_raise_msg(&mp_type_ValueError, ...) for a wrong variant or"\
-                 "an absent optional field. See SFT-8229."
-            exit 1
-          fi
-
+    - uses: actions/checkout@v6
+    - run: "if grep -rn 'mp_check_self' extmod/foundation/; then\n  echo \"::error::Validate explicitly\
+        \ in extmod/foundation/:\"\\\n       \"mp_raise_TypeError() for a wrong argument type,\"\\\n \
+        \      \"mp_raise_msg(&mp_type_ValueError, ...) for a wrong variant or\"\\\n       \"an absent\
+        \ optional field. See SFT-8229.\"\n  exit 1\nfi\n"
   rust-code-compiles:
     name: Rust code compiles?
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: 1.77.1
-          targets: thumbv7em-none-eabihf
-      - run: |
-          cargo check --manifest-path extmod/foundation-rust/Cargo.toml \
-                      --locked
-      # Required by secp256k1-sys, which compiles C. The recommended packages
-      # include the ARM C++ library, close to 500 MB.
-      - uses: ./.github/actions/apt-install
-        with:
-          packages: gcc-arm-none-eabi libnewlib-arm-none-eabi
-          install-recommends: false
-      - run: |
-          cargo check --manifest-path extmod/foundation-rust/Cargo.toml \
-                      --locked \
-                      --target thumbv7em-none-eabihf
-
+    - uses: actions/checkout@v6
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: 1.77.1
+        targets: thumbv7em-none-eabihf
+    - run: "cargo check --manifest-path extmod/foundation-rust/Cargo.toml \\\n            --locked\n"
+    - uses: ./.github/actions/apt-install
+      with:
+        packages: gcc-arm-none-eabi libnewlib-arm-none-eabi
+        install-recommends: false
+    - run: "cargo check --manifest-path extmod/foundation-rust/Cargo.toml \\\n            --locked \\\n\
+        \            --target thumbv7em-none-eabihf\n"
   is-the-rust-code-formatted:
     name: Is the Rust code formatted?
-    needs: [rust-code-compiles]
+    needs:
+    - rust-code-compiles
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: 1.77.1
-          components: rustfmt
-      - run: |
-          cargo fmt --manifest-path extmod/foundation-rust/Cargo.toml \
-                    --all -- --check
-
+    - uses: actions/checkout@v6
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: 1.77.1
+        components: rustfmt
+    - run: "cargo fmt --manifest-path extmod/foundation-rust/Cargo.toml \\\n          --all -- --check\n"
   is-the-python-code-formatted:
     name: Is the Python code formatted?
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/apt-install
-        with:
-          packages: pycodestyle
-      - run: pycodestyle --statistics ports/stm32/boards/Passport
-
+    - uses: actions/checkout@v6
+    - uses: ./.github/actions/apt-install
+      with:
+        packages: pycodestyle
+    - run: pycodestyle --statistics ports/stm32/boards/Passport
   wallet-policy-host-tests:
     name: Wallet policy host tests pass?
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - run: python3 -m pip install pytest embit==0.8.0
-      - run: |
-          python3 -m pytest -q ports/stm32/boards/Passport/modules/tests/host
+    - uses: actions/checkout@v6
+    - run: python3 -m pip install pytest embit==0.8.0
+    - run: 'python3 -m pytest -q ports/stm32/boards/Passport/modules/tests/host
 
+        '
   is-foundation-header-up-to-date:
     name: Is foundation.h header file up to date?
-    needs: [rust-code-compiles]
+    needs:
+    - rust-code-compiles
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: 1.77.1
-      - run: cargo install cbindgen --version '=0.24.5' --locked
-      - run: |
-          cbindgen --config extmod/foundation-rust/cbindgen.toml \
-                   --output extmod/foundation-rust/include/foundation.h \
-                   --verify \
-                   extmod/foundation-rust/
-
+    - uses: actions/checkout@v6
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: 1.77.1
+    - run: cargo install cbindgen --version '=0.24.5' --locked
+    - run: "cbindgen --config extmod/foundation-rust/cbindgen.toml \\\n         --output extmod/foundation-rust/include/foundation.h\
+        \ \\\n         --verify \\\n         extmod/foundation-rust/\n"
   c-to-rust-bindings-up-to-date:
     name: Are C to Rust bindings up to date?
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: 1.77.1
-          components: rustfmt
-      - uses: ./.github/actions/apt-install
-        with:
-          packages: gcc-arm-none-eabi libclang-dev
-      - run: cargo install bindgen-cli --version '=0.69.5' --locked
-      - run: ./extmod/foundation-rust/bindgen.sh -c
-
+    - uses: actions/checkout@v6
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: 1.77.1
+        components: rustfmt
+    - uses: ./.github/actions/apt-install
+      with:
+        packages: gcc-arm-none-eabi libclang-dev
+    - run: cargo install bindgen-cli --version '=0.69.5' --locked
+    - run: ./extmod/foundation-rust/bindgen.sh -c
   rust-tests-pass:
     name: Rust tests pass?
-    needs: [rust-code-compiles]
+    needs:
+    - rust-code-compiles
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/rust-toolchain
-        with:
-          toolchain: 1.77.1
-          targets: 
-      - run: |
-          cargo test --manifest-path extmod/foundation-rust/Cargo.toml \
-                     --locked \
-                     --features std
-      - run: |
-          cargo test --manifest-path extmod/foundation-rust/Cargo.toml \
-                     --locked \
-                     -p embedded-storage-fs \
-                     -p embedded-storage-redundant \
-                     -p stm32h7xx-hal-driver \
-                     -p w25q64jv
+    - uses: actions/checkout@v6
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: 1.77.1
+        targets: null
+    - run: "cargo test --manifest-path extmod/foundation-rust/Cargo.toml \\\n           --locked \\\n\
+        \           --features std\n"
+    - run: "cargo test --manifest-path extmod/foundation-rust/Cargo.toml \\\n           --locked \\\n\
+        \           -p embedded-storage-fs \\\n           -p embedded-storage-redundant \\\n         \
+        \  -p stm32h7xx-hal-driver \\\n           -p w25q64jv\n"
